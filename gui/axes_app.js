@@ -93,6 +93,31 @@ $('zList').onclick=e=>{const b=e.target.closest('button[data-k]');const p=b&&cur
 // ---------- drawing on the pattern ----------
 function arrowTo(x,m,a,b,label,W){const A=Math.atan2(b-m,a-m),r=m-64,e=[m+r*Math.cos(A),m+r*Math.sin(A)];x.save();x.translate(...e);x.rotate(A);x.fillStyle='#ff4f00';x.strokeStyle='#000';x.lineWidth=3;x.beginPath();x.moveTo(36,0);x.lineTo(-18,-24);x.lineTo(-18,24);x.closePath();x.stroke();x.fill();x.restore();
  x.font='600 24px Geist,system-ui,sans-serif';const tw=x.measureText(label).width,lx=Math.min(W-tw-16,Math.max(16,e[0]-Math.cos(A)*70-tw/2)),ly=Math.min(W-16,Math.max(40,e[1]-Math.sin(A)*70+8));x.fillStyle='#000c';x.fillRect(lx-6,ly-24,tw+12,32);x.fillStyle='#ff4f00';x.fillText(label,lx,ly)}
+// Other zone axes: a red dot for each pole inside the view; for the nearest ones beyond it, a red tick at the edge
+// pointing towards the pole, with its name and distance from the beam.
+const POLE_EDGE={max:25,n:6,gap:16};                         // up to 25° from the beam, at most 6 ticks, at least 16° apart around the edge
+function drawPoles(x,q,W,m,s,at,inside){const out=[],tgt=ORI.pole(q.G,q.t.axis),tin=tgt&&inside(...at(tgt.px),0);
+ const tA=tgt&&!tin?Math.atan2(tgt.px[1],tgt.px[0]):null;                        // direction of the target's own edge arrow, if any
+ // places labels must not cover: the status pill (top left) and the target's cross and label
+ const busy=[],cv=$('cv'),cr=cv.getBoundingClientRect(),pr=$('pill').getBoundingClientRect();
+ if(cr.width&&pr.width&&!$('pill').hidden){const k=W/cr.width;busy.push([(pr.left-cr.left)*k-6,(pr.top-cr.top)*k-6,(pr.right-cr.left)*k+6,(pr.bottom-cr.top)*k+6])}
+ if(tin){const[a,b]=at(tgt.px);busy.push([a-70,b-62,a+70,b+34])}
+ const hit=r=>busy.some(o=>r[0]<o[2]&&r[2]>o[0]&&r[1]<o[3]&&r[3]>o[1]);
+ x.font='600 21px Geist,system-ui,sans-serif';
+ for(const z of ORI.ZONES){if(sameAx(z,q.t.axis))continue;const v=ORI.mv(q.G,ORI.unit(z)),d=Math.acos(Math.max(-1,Math.min(1,v[2])))/D2R;if(d>POLE_EDGE.max)continue;
+  const p=v[2]>0?[v[0]/v[2]/ORI.K,v[1]/v[2]/ORI.K]:null,xy=p&&at(p);
+  if(xy&&inside(...xy,8)){const[a,b]=xy;x.fillStyle='#ff5a4d';x.strokeStyle='#000';x.lineWidth=3;x.beginPath();x.arc(a,b,7,0,7);x.stroke();x.fill();
+   if(V.labels){const t=zshort(z),tw=x.measureText(t).width,ly=b>60?b-16:b+34;x.fillStyle='#000b';x.fillRect(a-tw/2-5,ly-21,tw+10,27);x.fillStyle='#ff8a80';x.fillText(t,a-tw/2,ly);busy.push([a-tw/2-5,ly-21,a+tw/2+5,ly+6])}}
+  else out.push({z,d,A:Math.atan2(v[1],v[0])})}
+ out.sort((a,b)=>a.d-b.d);const used=tA===null?[]:[tA],sep=(a,b)=>{const t=Math.abs(a-b)%(2*Math.PI);return Math.min(t,2*Math.PI-t)/D2R};let k=0;
+ for(const o of out){if(k>=POLE_EDGE.n)break;if(used.some(u=>sep(u,o.A)<POLE_EDGE.gap))continue;
+  const c=Math.cos(o.A),sn=Math.sin(o.A),h=m-14,t=Math.min(h/Math.max(Math.abs(c),1e-9),h/Math.max(Math.abs(sn),1e-9));let ex=m+c*t,ey=m+sn*t;
+  if(hit([ex-12,ey-12,ex+12,ey+12])){const o2=busy.find(r=>ex+12>r[0]&&ex-12<r[2]&&ey+12>r[1]&&ey-12<r[3]);if(Math.abs(sn)>=Math.abs(c))ey=sn<0?o2[3]+14:o2[1]-14;else ex=c<0?o2[2]+14:o2[0]-14}   // tick under the pill: just beside it
+  used.push(o.A);k++;
+  x.save();x.translate(ex,ey);x.rotate(o.A);x.fillStyle='#ff5a4d';x.strokeStyle='#000';x.lineWidth=3;x.beginPath();x.moveTo(8,0);x.lineTo(-12,-11);x.lineTo(-12,11);x.closePath();x.stroke();x.fill();x.restore();
+  if(!V.labels)continue;const lab=`${zshort(o.z)} ${Math.round(o.d)}°`,tw=x.measureText(lab).width,horiz=Math.abs(sn)>=Math.abs(c);   // top/bottom edge: slide sideways; left/right: slide up and down
+  let best=null;for(const sh of[0,36,-36,72,-72,108,-108]){const lx=Math.min(W-tw-12,Math.max(12,ex-c*44-tw/2+(horiz?sh:0))),ly=Math.min(W-14,Math.max(30,ey-sn*40+8+(horiz?0:sh))),r=[lx-5,ly-21,lx+tw+5,ly+6];if(!hit(r)){best=[lx,ly,r];break}if(!best)best=[lx,ly,r]}
+  x.fillStyle='#000b';x.fillRect(best[0]-5,best[1]-21,tw+10,27);x.fillStyle='#ff8a80';x.fillText(lab,best[0],best[1]);busy.push(best[2])}}
 function drawAxesOver(x,c,s,m){const q=cur.q,K=ORI.K,W=c.width,at=p=>[m+p[0]*s,m+p[1]*s],inside=(a,b,pad)=>a>pad&&b>pad&&a<W-pad&&b<W-pad,tpx=(dx,dy)=>[m+Math.tan(dx*D2R)/K*s,m+Math.tan(dy*D2R)/K*s];
  if(q.ok&&V.bands){const seen={};x.lineWidth=2.5;x.font='600 24px Geist,system-ui,sans-serif';
   for(const b of ORI.bands(q.G,170)){const n=b.normal,ux=n[0]/b.side,uy=n[1]/b.side,dx=-uy,dy=ux,col=PCOL[b.fi];x.strokeStyle=col;
@@ -100,9 +125,7 @@ function drawAxesOver(x,c,s,m){const q=cur.q,K=ORI.K,W=c.width,at=p=>[m+p[0]*s,m
    if(!V.labels||seen[b.fi])continue;const d0=-n[2]/b.side/K*s,cx=m+d0*ux,cy=m+d0*uy;let best=null;
    for(const e of[-1,1]){let L=-1;for(let r=0;r<1400;r+=10){const a=cx+e*r*dx,z=cy+e*r*dy;if(a>55&&a<W-75&&z>110&&z<W-50)L=r}if(L>=0&&(!best||L>best[0]))best=[L,cx+e*L*dx,cy+e*L*dy]}
    if(best){seen[b.fi]=1;const lab=pname(PFAM[b.fi]),tw=x.measureText(lab).width;x.fillStyle='#000c';x.fillRect(best[1]-tw/2-7,best[2]-17,tw+14,34);x.fillStyle=col;x.fillText(lab,best[1]-tw/2,best[2]+8)}}}
- if(q.ok&&V.poles){x.font='600 21px Geist,system-ui,sans-serif';for(const z of ORI.ZONES){if(sameAx(z,q.t.axis))continue;const p=ORI.pole(q.G,z);if(!p)continue;const[a,b]=at(p.px);if(!inside(a,b,8))continue;
-   x.fillStyle='#ff5a4d';x.strokeStyle='#000';x.lineWidth=3;x.beginPath();x.arc(a,b,7,0,7);x.stroke();x.fill();
-   if(V.labels){const t=zshort(z),tw=x.measureText(t).width,ly=b>60?b-16:b+34;x.fillStyle='#000b';x.fillRect(a-tw/2-5,ly-21,tw+10,27);x.fillStyle='#ff8a80';x.fillText(t,a-tw/2,ly)}}}
+ if(q.ok&&V.poles)drawPoles(x,q,W,m,s,at,inside);
  if(mode==='P'&&trail.length>1){x.strokeStyle='#ffffffb0';x.lineWidth=3;x.setLineDash([8,8]);x.beginPath();trail.forEach((p,i)=>x[i?'lineTo':'moveTo'](...tpx(...p)));x.stroke();x.setLineDash([]);for(const p of trail.slice(0,-1)){const[a,b]=tpx(...p);x.fillStyle='#ffffffb0';x.beginPath();x.arc(a,b,5,0,7);x.fill()}}
  if(mode==='P'&&P&&P.axes&&$('reveal').checked&&q.ok){const tp=truePole(q);if(tp){const[a,b]=at(tp.px);x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.moveTo(a,b-16);x.lineTo(a+16,b);x.lineTo(a,b+16);x.lineTo(a-16,b);x.closePath();x.stroke()}}
  const ci=V.net&&q.ok?cnnInfo(q):null;if(ci){const v=ORI.mv(q.G,ci.d);if(v[2]>.5){const[a,b]=at([v[0]/v[2]/K,v[1]/v[2]/K]),r=Math.max(16,Math.tan(1.25*D2R)/K*s);if(inside(a,b,-r)){x.setLineDash([7,6]);for(const[w,col]of[[6,'#000a'],[3,'#c79bff']]){x.lineWidth=w;x.strokeStyle=col;x.beginPath();x.arc(a,b,r,0,7);x.stroke()}x.setLineDash([]);x.fillStyle='#c79bff';x.beginPath();x.arc(a,b,5,0,7);x.fill()}}}

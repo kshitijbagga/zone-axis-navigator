@@ -226,7 +226,7 @@ main[data-model="110"] .axonly{display:none}
    <div class="drophint">Drop a FluCam image here</div>
   </div>
   <div class="tools">
-   <div class="seg" role="group" aria-label="Overlays"><button id="tBands" aria-pressed="true">Bands</button><button id="tLabels" aria-pressed="true">Labels</button><button id="tRings" aria-pressed="true">Rings</button><button id="tClean" aria-pressed="true">Cleaned</button><button id="tNet" aria-pressed="true" title="The neural network's guess: violet ring">Network</button><button id="tPoles" aria-pressed="true" title="All zone axes in the view: red dots">Poles</button></div>
+   <div class="seg" role="group" aria-label="Overlays"><button id="tBands" aria-pressed="true">Bands</button><button id="tLabels" aria-pressed="true">Labels</button><button id="tRings" aria-pressed="true">Rings</button><button id="tClean" aria-pressed="true">Cleaned</button><button id="tNet" aria-pressed="true" title="The neural network's guess: violet ring">Network</button><button id="tPoles" aria-pressed="true" title="Other zone axes: red dots inside the view, red ticks at the edge pointing to the nearest ones beyond it">Poles</button></div>
    <button id="bOpen" class="go">Open pattern</button><input id="file" type="file" accept=".tif,.tiff,.png,.jpg,.jpeg" hidden>
   </div>
   <div id="exs"><div class="strip" id="strip"></div><p class="note" id="cap"></p></div>
@@ -704,13 +704,14 @@ h:`<dl class="defs">
 <dt>Instrument settings</dt><dd>Camera scale, beam disc size, camera rotation and the stage axes.</dd>
 <dt>Theme switch</dt><dd>The sun and moon switch at the top right changes between the light and the dark theme. Until you use it, the page follows the setting of your computer; afterwards your choice is remembered in this browser. You can also tell the assistant <i>dark mode</i> or <i>light mode</i>.</dd></dl>`},
 
-{id:'viewer',t:'Reading the pattern view',k:'cross cyan orange lines rings arrow cleaned raw image overlay picture fit region annulus',
+{id:'viewer',t:'Reading the pattern view',k:'cross cyan orange lines rings arrow cleaned raw image overlay picture fit region annulus poles red dots ticks other zone axes',
 s:'The cyan cross marks the direct beam, the orange cross marks the [110] pole, coloured lines are the edges of the strongest Kikuchi bands, and the thin rings are 1° steps of tilt around the beam. Two dashed circles mark the ring of the pattern used for the fit.',
 h:`<dl class="defs">
 <dt>Cleaned image</dt><dd>The raw image on a log scale, with the smooth fall-off around the beam removed, the contrast evened out and the slow background filtered away. The bands then look equally strong at every distance from the beam. Switch <i>Cleaned</i> off to see the raw image.</dd>
 <dt><span class="sw" style="background:#2fe0f2"></span>Cyan cross</dt><dd>The centre of the direct beam, from a circle fitted to the edge of the bright disc.</dd>
-<dt><span class="sw" style="background:#ff4f00"></span>Orange cross</dt><dd>The [110] pole, where all the bands meet. When the pole lies outside the view, an orange arrow at the edge points towards it. The small circle around the cross shows twice the uncertainty.</dd>
+<dt><span class="sw" style="background:#ff4f00"></span>Orange cross</dt><dd>The pole of the target zone axis ([110] in the [110] model), where its bands meet. When the pole lies outside the view, an orange arrow at the edge points towards it. The small circle around the cross shows twice the uncertainty.</dd>
 <dt>Coloured lines</dt><dd>The two edges of each strong band that contains [110]: {111} blue, {220} yellow, {004} green, {113} violet. They are drawn from the fitted tilt, so they should sit on the bands of the image. See <a href="#m-bands">Kikuchi bands</a>.</dd>
+<dt><span class="sw" style="background:#ff5a4d"></span>Red dots and ticks (Poles)</dt><dd>All zone axes model only. The other zone axes besides the target: a red dot where a pole lies inside the view, and a red tick at the edge pointing towards each of the nearest ones beyond it (up to six, within 25° of the beam), labelled with its name and its distance from the beam. They show which other axes are close and in which direction to tilt for them. Choose one as the target in the <i>Target zone axis</i> menu. Switch them off with <i>Poles</i>.</dd>
 <dt>Rings</dt><dd>Thin rings at 1°, 2°, 3°… of tilt around the beam. Two dashed rings at 2 and 4 disc radii enclose the part of the pattern that is compared with the simulation.</dd>
 <dt><span class="sw" style="background:#c79bff"></span>Violet dashed ring</dt><dd>Where the <a href="#m-network">neural network</a> puts the pole, on its own and before any fit. The ring's radius is twice the network's own uncertainty; it is not drawn when the network is unsure. When it sits on the orange cross, two independent methods agree. Switch <i>Network</i> off to hide it.</dd></dl>`},
 
@@ -1297,6 +1298,31 @@ $('zList').onclick=e=>{const b=e.target.closest('button[data-k]');const p=b&&cur
 // ---------- drawing on the pattern ----------
 function arrowTo(x,m,a,b,label,W){const A=Math.atan2(b-m,a-m),r=m-64,e=[m+r*Math.cos(A),m+r*Math.sin(A)];x.save();x.translate(...e);x.rotate(A);x.fillStyle='#ff4f00';x.strokeStyle='#000';x.lineWidth=3;x.beginPath();x.moveTo(36,0);x.lineTo(-18,-24);x.lineTo(-18,24);x.closePath();x.stroke();x.fill();x.restore();
  x.font='600 24px Geist,system-ui,sans-serif';const tw=x.measureText(label).width,lx=Math.min(W-tw-16,Math.max(16,e[0]-Math.cos(A)*70-tw/2)),ly=Math.min(W-16,Math.max(40,e[1]-Math.sin(A)*70+8));x.fillStyle='#000c';x.fillRect(lx-6,ly-24,tw+12,32);x.fillStyle='#ff4f00';x.fillText(label,lx,ly)}
+// Other zone axes: a red dot for each pole inside the view; for the nearest ones beyond it, a red tick at the edge
+// pointing towards the pole, with its name and distance from the beam.
+const POLE_EDGE={max:25,n:6,gap:16};                         // up to 25° from the beam, at most 6 ticks, at least 16° apart around the edge
+function drawPoles(x,q,W,m,s,at,inside){const out=[],tgt=ORI.pole(q.G,q.t.axis),tin=tgt&&inside(...at(tgt.px),0);
+ const tA=tgt&&!tin?Math.atan2(tgt.px[1],tgt.px[0]):null;                        // direction of the target's own edge arrow, if any
+ // places labels must not cover: the status pill (top left) and the target's cross and label
+ const busy=[],cv=$('cv'),cr=cv.getBoundingClientRect(),pr=$('pill').getBoundingClientRect();
+ if(cr.width&&pr.width&&!$('pill').hidden){const k=W/cr.width;busy.push([(pr.left-cr.left)*k-6,(pr.top-cr.top)*k-6,(pr.right-cr.left)*k+6,(pr.bottom-cr.top)*k+6])}
+ if(tin){const[a,b]=at(tgt.px);busy.push([a-70,b-62,a+70,b+34])}
+ const hit=r=>busy.some(o=>r[0]<o[2]&&r[2]>o[0]&&r[1]<o[3]&&r[3]>o[1]);
+ x.font='600 21px Geist,system-ui,sans-serif';
+ for(const z of ORI.ZONES){if(sameAx(z,q.t.axis))continue;const v=ORI.mv(q.G,ORI.unit(z)),d=Math.acos(Math.max(-1,Math.min(1,v[2])))/D2R;if(d>POLE_EDGE.max)continue;
+  const p=v[2]>0?[v[0]/v[2]/ORI.K,v[1]/v[2]/ORI.K]:null,xy=p&&at(p);
+  if(xy&&inside(...xy,8)){const[a,b]=xy;x.fillStyle='#ff5a4d';x.strokeStyle='#000';x.lineWidth=3;x.beginPath();x.arc(a,b,7,0,7);x.stroke();x.fill();
+   if(V.labels){const t=zshort(z),tw=x.measureText(t).width,ly=b>60?b-16:b+34;x.fillStyle='#000b';x.fillRect(a-tw/2-5,ly-21,tw+10,27);x.fillStyle='#ff8a80';x.fillText(t,a-tw/2,ly);busy.push([a-tw/2-5,ly-21,a+tw/2+5,ly+6])}}
+  else out.push({z,d,A:Math.atan2(v[1],v[0])})}
+ out.sort((a,b)=>a.d-b.d);const used=tA===null?[]:[tA],sep=(a,b)=>{const t=Math.abs(a-b)%(2*Math.PI);return Math.min(t,2*Math.PI-t)/D2R};let k=0;
+ for(const o of out){if(k>=POLE_EDGE.n)break;if(used.some(u=>sep(u,o.A)<POLE_EDGE.gap))continue;
+  const c=Math.cos(o.A),sn=Math.sin(o.A),h=m-14,t=Math.min(h/Math.max(Math.abs(c),1e-9),h/Math.max(Math.abs(sn),1e-9));let ex=m+c*t,ey=m+sn*t;
+  if(hit([ex-12,ey-12,ex+12,ey+12])){const o2=busy.find(r=>ex+12>r[0]&&ex-12<r[2]&&ey+12>r[1]&&ey-12<r[3]);if(Math.abs(sn)>=Math.abs(c))ey=sn<0?o2[3]+14:o2[1]-14;else ex=c<0?o2[2]+14:o2[0]-14}   // tick under the pill: just beside it
+  used.push(o.A);k++;
+  x.save();x.translate(ex,ey);x.rotate(o.A);x.fillStyle='#ff5a4d';x.strokeStyle='#000';x.lineWidth=3;x.beginPath();x.moveTo(8,0);x.lineTo(-12,-11);x.lineTo(-12,11);x.closePath();x.stroke();x.fill();x.restore();
+  if(!V.labels)continue;const lab=`${zshort(o.z)} ${Math.round(o.d)}°`,tw=x.measureText(lab).width,horiz=Math.abs(sn)>=Math.abs(c);   // top/bottom edge: slide sideways; left/right: slide up and down
+  let best=null;for(const sh of[0,36,-36,72,-72,108,-108]){const lx=Math.min(W-tw-12,Math.max(12,ex-c*44-tw/2+(horiz?sh:0))),ly=Math.min(W-14,Math.max(30,ey-sn*40+8+(horiz?0:sh))),r=[lx-5,ly-21,lx+tw+5,ly+6];if(!hit(r)){best=[lx,ly,r];break}if(!best)best=[lx,ly,r]}
+  x.fillStyle='#000b';x.fillRect(best[0]-5,best[1]-21,tw+10,27);x.fillStyle='#ff8a80';x.fillText(lab,best[0],best[1]);busy.push(best[2])}}
 function drawAxesOver(x,c,s,m){const q=cur.q,K=ORI.K,W=c.width,at=p=>[m+p[0]*s,m+p[1]*s],inside=(a,b,pad)=>a>pad&&b>pad&&a<W-pad&&b<W-pad,tpx=(dx,dy)=>[m+Math.tan(dx*D2R)/K*s,m+Math.tan(dy*D2R)/K*s];
  if(q.ok&&V.bands){const seen={};x.lineWidth=2.5;x.font='600 24px Geist,system-ui,sans-serif';
   for(const b of ORI.bands(q.G,170)){const n=b.normal,ux=n[0]/b.side,uy=n[1]/b.side,dx=-uy,dy=ux,col=PCOL[b.fi];x.strokeStyle=col;
@@ -1304,9 +1330,7 @@ function drawAxesOver(x,c,s,m){const q=cur.q,K=ORI.K,W=c.width,at=p=>[m+p[0]*s,m
    if(!V.labels||seen[b.fi])continue;const d0=-n[2]/b.side/K*s,cx=m+d0*ux,cy=m+d0*uy;let best=null;
    for(const e of[-1,1]){let L=-1;for(let r=0;r<1400;r+=10){const a=cx+e*r*dx,z=cy+e*r*dy;if(a>55&&a<W-75&&z>110&&z<W-50)L=r}if(L>=0&&(!best||L>best[0]))best=[L,cx+e*L*dx,cy+e*L*dy]}
    if(best){seen[b.fi]=1;const lab=pname(PFAM[b.fi]),tw=x.measureText(lab).width;x.fillStyle='#000c';x.fillRect(best[1]-tw/2-7,best[2]-17,tw+14,34);x.fillStyle=col;x.fillText(lab,best[1]-tw/2,best[2]+8)}}}
- if(q.ok&&V.poles){x.font='600 21px Geist,system-ui,sans-serif';for(const z of ORI.ZONES){if(sameAx(z,q.t.axis))continue;const p=ORI.pole(q.G,z);if(!p)continue;const[a,b]=at(p.px);if(!inside(a,b,8))continue;
-   x.fillStyle='#ff5a4d';x.strokeStyle='#000';x.lineWidth=3;x.beginPath();x.arc(a,b,7,0,7);x.stroke();x.fill();
-   if(V.labels){const t=zshort(z),tw=x.measureText(t).width,ly=b>60?b-16:b+34;x.fillStyle='#000b';x.fillRect(a-tw/2-5,ly-21,tw+10,27);x.fillStyle='#ff8a80';x.fillText(t,a-tw/2,ly)}}}
+ if(q.ok&&V.poles)drawPoles(x,q,W,m,s,at,inside);
  if(mode==='P'&&trail.length>1){x.strokeStyle='#ffffffb0';x.lineWidth=3;x.setLineDash([8,8]);x.beginPath();trail.forEach((p,i)=>x[i?'lineTo':'moveTo'](...tpx(...p)));x.stroke();x.setLineDash([]);for(const p of trail.slice(0,-1)){const[a,b]=tpx(...p);x.fillStyle='#ffffffb0';x.beginPath();x.arc(a,b,5,0,7);x.fill()}}
  if(mode==='P'&&P&&P.axes&&$('reveal').checked&&q.ok){const tp=truePole(q);if(tp){const[a,b]=at(tp.px);x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.moveTo(a,b-16);x.lineTo(a+16,b);x.lineTo(a,b+16);x.lineTo(a-16,b);x.closePath();x.stroke()}}
  const ci=V.net&&q.ok?cnnInfo(q):null;if(ci){const v=ORI.mv(q.G,ci.d);if(v[2]>.5){const[a,b]=at([v[0]/v[2]/K,v[1]/v[2]/K]),r=Math.max(16,Math.tan(1.25*D2R)/K*s);if(inside(a,b,-r)){x.setLineDash([7,6]);for(const[w,col]of[[6,'#000a'],[3,'#c79bff']]){x.lineWidth=w;x.strokeStyle=col;x.beginPath();x.arc(a,b,r,0,7);x.stroke()}x.setLineDash([]);x.fillStyle='#c79bff';x.beginPath();x.arc(a,b,5,0,7);x.fill()}}}
@@ -1557,11 +1581,11 @@ const CMDS=[
  [/\bexample (number )?#?([1-9])\b|\b(first|second|third|fourth|fifth|sixth|seventh) example\b/,t=>{const w=['first','second','third','fourth','fifth','sixth','seventh'],m=t.match(/example (number )?#?([1-9])/),i=m?+m[2]-1:w.findIndex(x=>t.includes(x+' example'));if(i<0||i>=DATA.ex.length)return`There are ${DATA.ex.length} examples, numbered 1 to ${DATA.ex.length}.`;example(i);return null}],
  [/\b(load|show|open|use|try|see|pick)\b.*\b(aligned|on.axis|haadf|shadow|detector|far|farthest|furthest)\b/,t=>{const i=/aligned|on.axis/.test(t)?5:/haadf|shadow|detector/.test(t)?6:4;example(i);return null}],
  [/\b(open|upload|load|choose|select|analy[sz]e|read)\b.*\b(my|own|a|new|another)\b.*\b(file|pattern|image|tiff?|png|jpe?g|picture)\b|\bupload\b/,()=>{openPicker();return{t:'Choose a FluCam image. Uncompressed TIFF, PNG or JPEG. You can also drop it onto the pattern view.',acts:[['Choose a file',openPicker]]}}],
- [/\b(show|hide|turn on|turn off|switch on|switch off|enable|disable|toggle|remove|display)\b.*\b(band|bands|line|lines|label|labels|ring|rings|grid|circles?|clean(ed)?|raw|original|unprocessed|network|neural|guess)\b/,t=>{if(/\bfirst\b/.test(t))return;
+ [/\b(show|hide|turn on|turn off|switch on|switch off|enable|disable|toggle|remove|display)\b.*\b(band|bands|line|lines|label|labels|ring|rings|grid|circles?|clean(ed)?|raw|original|unprocessed|network|neural|guess|poles?|red dots?)\b/,t=>{if(/\bfirst\b/.test(t))return;
   const off=/\b(hide|turn off|switch off|disable|remove)\b/.test(t),on=!off&&!/toggle/.test(t)?true:off?false:undefined;
-  const k=/\b(raw|original|unprocessed)\b/.test(t)?'raw':/\bclean/.test(t)?'clean':/\b(network|neural|guess|violet)\b/.test(t)?'net':/\blabel/.test(t)?'labels':/\b(ring|grid|circle)/.test(t)?'rings':'bands';
+  const k=/\b(raw|original|unprocessed)\b/.test(t)?'raw':/\b(poles?|red dots?)\b/.test(t)?'poles':/\bclean/.test(t)?'clean':/\b(network|neural|guess|violet)\b/.test(t)?'net':/\blabel/.test(t)?'labels':/\b(ring|grid|circle)/.test(t)?'rings':'bands';
   if(k==='raw'||k==='clean'){if(cur&&!cur.img)return'Only the cleaned image is stored for this example.';setView('clean',k==='raw'?on===undefined?undefined:!on:on);return V.clean?'Showing the cleaned image.':'Showing the raw image, on a log scale.'}
-  setView(k,on);return`${k==='net'?'Network guess':k[0].toUpperCase()+k.slice(1)} ${V[k]?'shown':'hidden'}.`}],
+  if(k==='poles'&&MODEL!=='axes')return'Poles are drawn only in the all-zone-axes model.';setView(k,on);return`${k==='net'?'Network guess':k==='poles'?'Other zone axes':k[0].toUpperCase()+k.slice(1)} ${V[k]?'shown':'hidden'}.`}],
  [/\b(new|another|fresh|different|next) sample\b|\breset (the )?sample\b/,()=>{if(mode!=='P')tab('P');else fresh();return null}],
  [/\b(move|tilt|turn|rotate|change|increase|decrease|nudge)\b.*\b(alpha|beta)\b.*\d/,t=>{if(/direction|scale|setting|range/.test(t))return;
   const mv={a:0,b:0};for(const m of t.matchAll(/\b(alpha|beta)\b(?: (?:by|to|of|axis))?(?: (?:plus|minus))? ?([+-]? ?\d*\.?\d+)/g)){let v=num(m[2]);if(/minus/.test(m[0]))v=-Math.abs(v);mv[m[1][0]]=v}
@@ -1716,7 +1740,7 @@ function snapshot(rows){const q=cur&&cur.q,v=q&&q.ok?advice():null,s={view:{A:'a
   match_score:r3(q.ncc),lead:r3(q.lead),fitted_camera_rotation_deg:r3(q.phi),fit_repeatability_deg:q.jk?q.jk.map(r3):null,haadf_shadow:!!q.sh,raw_image_available:!!cur.img,
   found_by:q.via==='net'?'network guess, then local fit':'full dictionary search',
   neural_network:q.net?{pole_camera_deg:{x:r3(q.net.dx),y:r3(q.net.dy)},uncertainty_deg:r3(Math.hypot(q.net.sx,q.net.sy)),unsure:netUnsure(q.net),distance_from_fit_deg:q.ok?r3(netGap(q)):null}:null};
- s.overlays_shown={bands:V.bands,labels:V.labels,rings:V.rings,cleaned_image:V.clean,network_guess:V.net};
+ s.overlays_shown={bands:V.bands,labels:V.labels,rings:V.rings,cleaned_image:V.clean,network_guess:V.net,other_zone_axis_poles:V.poles};
  s.settings={...S,search_method:METHOD==='net'?'network_first':'full'};
  if(mode==='P'&&P)s.practice={sample:P.axes?($('pSample').value==='any'?'random orientation':'near [110]'):'near [110]',target_family:P.axes?ORI.familyName(P.fam.split(',').map(Number)):'<110>',moves_so_far:P.n,beta_gain_measured:P.learned?r3(P.gain):null,auto_align_running:autoRun,step_deg:step};
  if(SER.length){s.tilt_series={patterns:SER.length,accepted:SER.filter(x=>x.res&&x.res.q.ok).length,
@@ -1748,9 +1772,9 @@ const TOOLS=[
    return{text:`The pattern view (${cur.meta.name||'pattern'}, ${V.clean||!cur.img?'cleaned':'raw, log scale'}). ${stateText()}`,image:c.toDataURL('image/jpeg',.85).split(',')[1]}}},
  {name:'load_example',description:'Open one of the seven built-in measured examples in the analyse view and analyse it. Example 6 is aligned, example 7 is shadowed by the HAADF detector, example 5 is the farthest from the axis.',
   input_schema:obj({number:{type:'integer',enum:[1,2,3,4,5,6,7],description:'Example number, 1 to 7.'}}),label:i=>`Opening example ${i.number}`,run:async i=>{await example(i.number-1,true);return stateText()}},
- {name:'set_overlay',description:'Show or hide an overlay on the pattern view: the band edges, their labels, the 1° rings, the cleaned image (hiding it shows the raw image on a log scale), or the neural network\'s guess (violet dashed ring).',
-  input_schema:obj({overlay:{type:'string',enum:['bands','labels','rings','cleaned_image','network_guess']},visible:{type:'boolean'}}),label:i=>`${i.visible?'Showing':'Hiding'} ${i.overlay.replace('_',' ')}`,
-  run:i=>{const k=i.overlay==='cleaned_image'?'clean':i.overlay==='network_guess'?'net':i.overlay;if(k==='clean'&&cur&&!cur.img)return fail('Only the cleaned image is stored for this pattern.');setView(k,i.visible);return`Done. Overlays now: ${JSON.stringify({bands:V.bands,labels:V.labels,rings:V.rings,cleaned_image:V.clean,network_guess:V.net})}`}},
+ {name:'set_overlay',description:'Show or hide an overlay on the pattern view: the band edges, their labels, the 1° rings, the cleaned image (hiding it shows the raw image on a log scale), or the neural network\'s guess (violet dashed ring), or (all_zone_axes model) the poles of the other zone axes: red dots in the view and red ticks at the edge pointing to the nearest ones beyond it.',
+  input_schema:obj({overlay:{type:'string',enum:['bands','labels','rings','cleaned_image','network_guess','poles']},visible:{type:'boolean'}}),label:i=>`${i.visible?'Showing':'Hiding'} ${i.overlay.replace('_',' ')}`,
+  run:i=>{const k=i.overlay==='cleaned_image'?'clean':i.overlay==='network_guess'?'net':i.overlay;if(k==='clean'&&cur&&!cur.img)return fail('Only the cleaned image is stored for this pattern.');setView(k,i.visible);return`Done. Overlays now: ${JSON.stringify({bands:V.bands,labels:V.labels,rings:V.rings,cleaned_image:V.clean,network_guess:V.net,poles:V.poles})}`}},
  {name:'switch_view',description:'Switch the main view. analyse: measured patterns and files. orientation: (all_zone_axes model) the crystal in 3D, Euler angles, inverse pole figure, a stage map of every reachable zone axis and the band list. practice: the practice microscope (switching to it loads a new tilted sample). tilt_series: batch analysis and α calibration. manual: the user manual.',
   input_schema:obj({view:{type:'string',enum:['analyse','orientation','practice','tilt_series','manual']}}),label:i=>`Opening the ${i.view.replace('_',' ')} view`,run:async i=>{await tab({analyse:'A',orientation:'O',practice:'P',tilt_series:'S',manual:'M'}[i.view]);return stateText()}},
  {name:'set_model',description:'Choose the analysis model. all_zone_axes: full crystal orientation, every zone axis within the holder limits, alignability (default). 110_only: the original [110] dictionary fit within 8° of [110], with its own uncertainty, network and camera-rotation search. The current pattern is analysed again.',
