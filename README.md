@@ -5,6 +5,8 @@ Challenge 1.28, Machine Learning for Microscopy Hackathon 2026.
 ## Fastest way to try it
 **Live app: https://kshitijbagga.github.io/zone-axis-navigator/** (no installation; the Claude agent there needs your own API key in Claude settings).
 
+Walkthrough video: [`ZAN-walkthrough.mp4`](ZAN-walkthrough.mp4).
+
 Open `Kikuchi_alignment_studio.html` in a web browser. Nothing to install, and it works without internet. Click an example, open your own FluCam image, and read whether it can be aligned, on which zone axis, and how to tilt. The Orientation tab shows the crystal in 3D; the practice microscope lets you align a simulated sample. `Kikuchi_tilt_assistant.html` is the smaller original app for [110].
 
 ## Claude agent (optional)
