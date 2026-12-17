@@ -42,7 +42,9 @@ The switch above the chat chooses who answers.
 - **Offline** (default): a scripted assistant that runs in the browser.
   - It answers questions such as "is this alignable?", "which zone axes can I reach?", "which way do I tilt?", "how sure are you?", "why was it rejected?" and "what are the Euler angles?".
   - It carries out commands such as "target <112>", "align to [1 2 3]", "target the nearest", "show the orientation", "fly through", "use the [110] model", "random sample", "auto align", "load example 3" and "move beta by -0.5".
-  - Anything else, it looks up in the manual. Nothing leaves the computer.
+  - Anything else about the app, it looks up in the manual. A one-word or vague message gets "Did you mean…?" buttons.
+  - Questions outside the app (the weather, the band gap, other materials, condenser or stigmator alignment, the cost of Claude) get a short, honest "this app does not cover that", never a guessed answer.
+  - To see what it understands, type **help** or press the **What can I ask?** chip. Nothing leaves the computer.
 - **Claude agent** (optional, online): Claude answers free questions and operates the app with 19 tools.
   - It can open examples, switch the model, choose the target zone axis, open the orientation view, change overlays, look at the pattern view, drive the practice microscope, run the tilt series and save files.
   - Five actions wait for you to click **Allow**: changing settings, changing the search method, resetting settings, searching the camera rotation and applying a calibration.
@@ -144,7 +146,8 @@ Without this, auto-align stopped at such an axis in 2 of the first 3 random prac
 | `net/` | Export and test scripts. All zone axes: `axes_ref.py` (the notebook's code without PyTorch, used to check the browser port), `export_axes.py` (writes `axes_data.js`), `bench_axes.py` / `bench_axes.js` (measure the accuracy). [110] model: `read_pt.py`, `export_net.py`, `export_master.py`, `benchmark.py` / `benchmark.js` do the same |
 | `manual.js` | User manual and the [110] accuracy benchmark |
 | `app.js` | Interface: analysis, drawing, practice, tilt series, settings |
-| `assistant.js` | Offline assistant |
+| `assistant.js` | Offline assistant: commands, questions, out-of-scope topics, manual search |
+| `assistant_cases.js` | Self-test of the offline assistant: 68 messages and where each should go; open the page with `#test-assistant` to run it |
 | `agent.js` | Claude agent: tools, approval cards, streaming tool loop |
 | `vendor/anthropic-sdk.js` | Anthropic TypeScript SDK bundled for the browser |
 | `agent/` | `build-sdk.mjs` makes the SDK bundle; `bridge.mjs` is the local bridge |
@@ -177,7 +180,7 @@ When a notebook produces new files, name them in `gui/sources.json` and rebuild:
 - Paths are relative to the main folder. PyTorch is never needed. The [110] files need only numpy; re-exporting the all-zone-axes master pattern needs scipy.
 - The build compares checksums. A file whose contents changed is exported into the page; an unchanged one is left alone, so the same files always give the same page.
 - `instrument` sets the defaults of Instrument settings. Browsers that saved their own settings keep them until **Reset** in that dialog.
-- Run with `--check` after any change, and update the accuracy figures in `manual.js`, `assistant.js` (`AXB`) and this README if they move.
+- Run with `--check` after any change. It also runs the assistant self-test in headless Chrome or Edge (skipped if neither is installed), and update the accuracy figures in `manual.js`, `assistant.js` (`AXB`) and this README if they move.
 - The page shows what it was built from: ask the assistant "which files is this built from?" or see **Manual → Files and formats**.
 
 What a file swap cannot cover:

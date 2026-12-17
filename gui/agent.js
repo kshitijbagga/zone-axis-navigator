@@ -166,7 +166,7 @@ async function offline(text){const r=await answer(text);if(r===null||r===undefin
 function client(){return AG.bridge?new Anthropic({apiKey:'via-local-bridge',baseURL:location.origin,dangerouslyAllowBrowser:true}):new Anthropic({apiKey:keyGet(),dangerouslyAllowBrowser:true})}
 function request(){const p={model:agCfg.model,max_tokens:16000,system:SYSTEM,tools:API_TOOLS,messages:AG.hist,cache_control:{type:'ephemeral'},output_config:{effort:agCfg.effort}};
  if(!NOFALLBACK.has(agCfg.model)){p.betas=['server-side-fallback-2026-07-01'];p.fallbacks='default'}return p}
-function busyUI(on){AG.busy=on;$('cStop').hidden=!on;$('cSend').hidden=on;$('q').placeholder=on?'Claude is working…':'Ask, or give a command…'}
+function busyUI(on){AG.busy=on;$('cStop').hidden=!on;$('cSend').hidden=on;$('q').placeholder=on?'Claude is working…':(AG.on?'Ask Claude…':'Ask, or type help…')}
 function tally(u){if(!u)return;AG.use.in+=u.input_tokens||0;AG.use.out+=u.output_tokens||0;AG.use.cr+=u.cache_read_input_tokens||0;AG.use.cw+=u.cache_creation_input_tokens||0;note()}
 const kTok=n=>n<1e3?n+'':(n/1e3).toFixed(n<1e4?1:0)+'k';
 
@@ -243,4 +243,4 @@ $('cStop').onclick=()=>{if(AG.stopApproval)AG.stopApproval();if(AG.ctl)AG.ctl.ab
  if(store.get('agent.on')&&ready())setMode(true,true);else note()})();
 
 // Read-only handle for automated browser tests (no effect on the page).
-window.KAS_TEST={get cur(){return cur},get P(){return P},get mode(){return mode},get model(){return MODEL},example,setModel,fresh,move,autoAlign,tab,AX,AXW};
+window.KAS_TEST={get cur(){return cur},get P(){return P},get mode(){return mode},get model(){return MODEL},example,setModel,classify,fresh,move,autoAlign,tab,AX,AXW};

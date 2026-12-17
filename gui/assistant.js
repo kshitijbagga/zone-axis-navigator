@@ -97,7 +97,7 @@ const KEYS=[[/alpha (direction|axis|angle)|arot/,'arot'],[/alpha scale|asc\b/,'a
 const CMDS=[
  [/^ (hi|hello|hey|good (morning|afternoon|evening)|greetings)\b/,()=>({t:'Hello. Ask me which way to tilt, load an example, or type **help** to see what I can do.',acts:[askBtn('Which way do I tilt?'),askBtn('help')]})],
  [/^ (thanks|thank you|thx|great|perfect|cool|nice|ok|okay)( you| a lot| very much)? $/,()=>'You are welcome.'],
- [/\b(help|what can you do|commands|what do you (know|do)|how do i use you)\b/,()=>({t:'I run in this browser without internet or an AI model. I answer from your current result and from the manual, and I can operate the app:\n• **Questions:** is this alignable? · which zone axes can I reach? · which way do I tilt? · how sure are you? · why was it rejected? · what are the coloured lines? · how does it work?\n• **Zone axes:** target <112> · align to [1 2 3] · target the nearest · show the orientation · fly through · what are the Euler angles?\n• **Model:** use all zone axes · use the [110] model\n• **Patterns:** load example 3 · show the aligned example · open my pattern\n• **View:** hide bands · show rings · show the raw image · hide the network guess\n• **Neural network:** what does the network say? · use network first · use the full search\n• **Practice:** go to practice · random sample · move alpha by +0.5 · take the suggested move · auto align\n• **Settings:** set camera rotation to 171.7 · find the camera rotation · reset settings\n• **Export:** save the report · copy the result\n• **Look:** dark mode · light mode',acts:[manBtn('assistant')]})],
+ [/\b(help|what can you do|what can i (ask|say|type|do)|what (should|can) i ask|commands|what do you (know|do)|how do i use you)\b/,()=>({t:'I run in this browser without internet or an AI model. I answer from your current result and from the manual, and I can operate the app:\n• **Questions:** is this alignable? · which zone axes can I reach? · which way do I tilt? · how sure are you? · why was it rejected? · what are the coloured lines? · how does it work?\n• **Zone axes:** target <112> · align to [1 2 3] · target the nearest · show the orientation · fly through · what are the Euler angles?\n• **Model:** use all zone axes · use the [110] model\n• **Patterns:** load example 3 · show the aligned example · open my pattern\n• **View:** hide bands · show rings · show the raw image · hide the network guess\n• **Neural network:** what does the network say? · use network first · use the full search\n• **Practice:** go to practice · random sample · move alpha by +0.5 · take the suggested move · auto align\n• **Settings:** set camera rotation to 171.7 · find the camera rotation · reset settings\n• **Export:** save the report · copy the result\n• **Look:** dark mode · light mode\n\nOutside this app (the weather, other materials, other microscope alignments, materials properties) I say so instead of guessing. When a question is vague I offer the closest matches.',acts:[manBtn('assistant')]})],
  [/\b(dark|light) (mode|theme)\b|\b(switch|change|toggle) (the )?(theme|mode|colou?rs?)\b|\b(make it|go|use|turn on|switch to) (dark|light)\b/,s=>{const m=s.match(/\b(dark|light)\b/);const t=setTheme(m?m[1]:null);return`Switched to the ${t} theme. The switch at the top right changes it back; the choice is remembered in this browser.`}],
  [/\b(use|switch|change|go|select|turn on|load)\b.*\b(all.?zone.?ax[ie]s|all zones?|any zone|every zone|full orientation|orientation model|new model)\b/,async()=>{await setModel('axes');return'Model: all zone axes. I now read the full crystal orientation and check every zone axis against the holder limits.'}],
  [/\b(use|switch|change|go|back|select|load)\b.*(\[?110\]? ?(only|model)|old model|original model)/,async()=>{await setModel('110');return'Model: [110] only, the dictionary fit of the [110] notebook.'}],
@@ -153,7 +153,7 @@ const CMDS=[
 
 // ---------- questions: scored by pattern and keywords ----------
 const QS=[
- {re:/which (way|direction)|how (far|much) (do|should|to|must)|what (should|do|must) i (do|tilt|move)|next (step|move)|where (do|should) i (tilt|move)|how (do|can) i (get|reach|align)|\btilt (to|by)\b|correction/,kw:'tilt move direction way far correction reach next apply',a:aTilt},
+ {re:/which (way|direction)|how (far|much) (do|should|to|must)\b|what (should|do|must) i (do|tilt|move)|next (step|move)|where (do|should) i (tilt|move)|how (do|can) i (get|reach|align)|\btilt (to|by)\b|correction/,kw:'tilt move direction way far correction reach next apply',a:aTilt},
  {re:/\balignable\b|can (it|this|i|the sample|the crystal) be aligned|can i (align|reach)|is (it|this) (possible|reachable)|which zone ax[ie]s (is|am|are) (nearest|closest)|nearest zone|which zone ax(is|es)\b(?! can)/,kw:'alignable align possible reachable nearest zone axis which',a:aAlignable},
  {re:/(which|what|list|all|how many) (other )?zone ax[ie]s|zone ax[ie]s (can|could|are|within|in reach)|reachable|within reach|holder limits?/,kw:'reach reachable list zone axes holder limit',a:aReach},
  {re:/\beuler|orientation (of|is)|what (is the )?orientation|crystal orientation|beam direction|inverse pole|\bipf\b/,kw:'euler orientation crystal beam direction ipf',a:aOrient},
@@ -178,21 +178,57 @@ const QS=[
  {re:/\bformat|\btiff?\b|\bpng\b|jpe?g|file (type|size)|privacy|private|internet|offline|upload/,kw:'format file tiff png jpeg privacy offline internet',a:fromMan('files')},
  {re:/\blimit|caveat|assum|weakness|drawback/,kw:'limit caveat assumption',a:fromMan('limits')},
  {re:/settings|scale|pixel|disc radius|camera length/,kw:'settings scale pixel radius',a:fromMan('settings')},
+ {re:/lattice (constant|parameter|spacing)|unit cell (size|length)|\bd.?spacing/,kw:'lattice constant parameter cell',a:()=>({t:`GaAs has a cubic lattice constant of **a = ${(ORI.LATTICE*10).toFixed(4)} Å** (${ORI.LATTICE} nm), zinc-blende structure. All simulations, the band widths and the 3D view use it. Al₀.₃Ga₀.₇As is only about 0.04 % larger, which changes no tilt measurably.`,acts:[manBtn('bands')]})},
+ {re:/\b(what is|what are|explain|how does|how do|tell me about|describe)\b.*\b(diffraction|bragg)\b|\bdiffraction\b.*\b(work|mean|is)\b/,kw:'diffraction bragg',a:()=>({t:'In short: electrons behave as waves. In a crystal, they reflect strongly from a set of lattice planes only at one angle, the **Bragg angle**, which depends on the plane spacing. Some electrons first scatter in all directions, then Bragg-reflect on the way out; they form the **Kikuchi bands**, one for each set of planes, fixed to the crystal. Tilting the crystal moves the bands, and where several bands cross is a **zone axis**, the direction this app helps you put on the beam.',acts:[askBtn('What is a Kikuchi pattern?'),manBtn('glossary')]})},
  {re:/who (made|built|wrote)|what is this (app|tool|page)|about (this|the) (app|tool)/,kw:'app tool about',a:()=>({t:'This is the Zone Axis Navigator, made for challenge 1.28 of the Machine Learning for Microscopy Hackathon 2026: find the tilt to a zone axis of AlGaAs/GaAs from one Kikuchi pattern. It runs both notebooks entirely in the browser: the all-zone-axes model (full crystal orientation, every zone axis within reach) and the original [110] dictionary fit.',acts:[manBtn('method')]})},
  {re:/are you (an? )?(ai|bot|human|real|chatgpt|claude|llm)|what are you/,kw:'ai bot',a:()=>({t:'I am the offline assistant: scripted, running in this browser without internet or an AI model. I match your words to known questions and commands, read the current result, and search the manual. For free conversation, switch to the Claude agent above (it needs an API key and internet).',acts:[['Set up Claude',()=>openAgentDlg()]]})},
 ];
+
+// Short names and labels for the questions: "Did you mean" buttons and the self-test (assistant_cases.js) use them.
+[['tilt','Which way do I tilt?'],['alignable','Is this alignable?'],['reach','Which zone axes can I reach?'],['orient','What is the crystal orientation?'],['state','Am I aligned?'],['sure','How sure are you?'],['reject','Why was it rejected?'],['bands','What are the coloured lines?'],['beta','Why is β provisional?'],['material','Does GaAs or AlGaAs matter?'],['score','What is the match score?'],['zoneaxis','What is a zone axis?'],['kikuchi','What is a Kikuchi pattern?'],['accuracy','How accurate is it?'],['files','Which files is this built from?'],['network','What does the network say?'],['method','How does it work?'],['rotation','What is the camera rotation?'],['series','How does calibration work?'],['practice','What is the practice microscope?'],['backlash','What is backlash?'],['sign','What do the signs of the tilt mean?'],['formats','Which file formats work?'],['limits','What are the limits?'],['settings','What are the instrument settings?'],['lattice','What is the lattice constant?'],['diffraction','How does diffraction work?'],['about','What is this app?'],['whoami','Are you an AI?']].forEach(([id,q],i)=>{if(QS[i]){QS[i].id=id;QS[i].q=q}});
+if(QS.length!==29||QS.some(q=>!q.id))console.warn('assistant: question labels out of step with QS');
+
+// ---------- outside this app: answer honestly instead of guessing ----------
+const NEAR=[
+ {id:'property',re:/\b(band ?gap|bandgap|mobility|conductiv\w*|resistiv\w*|photolumin\w*|optical|refractive|melting|density|doping|dopants?|effective mass|dielectric|piezo\w*)\b/,a:()=>({t:'That is a materials property, and this app does not cover it. It only reads the **orientation** of the crystal from its Kikuchi pattern and works out the stage tilt to a zone axis. For electronic or optical properties of GaAs and AlGaAs, see a semiconductor reference.',acts:[askBtn('help')]})},
+ {id:'microscope',re:/\b(condenser|apertures?|stigmat\w*|astigmat\w*|electron gun|gun (tilt|shift|alignment)|eucentric|coma|pivot points?|rotation cent(er|re)|wobbler|high tension|spot size|beam shift|objective lens|aberration|corrector|monochromator|bake ?out|cold trap)\b/,a:()=>({t:'This app only does one alignment step: tilting the **sample stage** so a zone axis lies on the beam. Gun, condenser, aperture, stigmator, pivot-point and corrector alignments are done with the microscope\'s own procedures; follow your instrument manual or facility staff.',acts:[askBtn('Which way do I tilt?'),manBtn('start')]})},
+ {id:'cost',re:/\b(cost|costs|price|pricing|pay|paid|payment|free|billing|billed|charge[sd]?|subscription|tokens?)\b/,a:()=>({t:'The app is **free** and runs in your browser: analysis, the orientation view, practice, the tilt series, the manual and this offline assistant cost nothing and need no account.\n\nOnly the optional **Claude agent** costs money: it needs your own Claude API key, and every request is billed in tokens to that key\'s Anthropic account.',acts:[manBtn('claude')]})},
+ {id:'material',re:/\b(silicon|si|germanium|ge|steel|copper|gold|platinum|titanium|nickel|iron|zinc|tungsten|graphene|sapphire|gan|inp|sic|zno|perovskites?|oxides?|metals?|polymers?|other (materials?|crystals?)|different (materials?|crystals?)|another (material|crystal)|any (material|crystal)|non.?gaas)\b/,a:()=>({t:'Only **GaAs and AlGaAs** (zinc blende, 300 kV). The master pattern, the dictionary and the network were all simulated and trained for this crystal, so patterns of other materials would be matched against the wrong bands. Another material needs new abTEM simulations and a rebuilt master pattern in the notebook.',acts:[manBtn('limits')]})},
+];
+// Words that belong to this app. A question with none of them is not answered from a loose manual match.
+const DOMW=new Set(('tilt tilting alpha beta zone axis axes pole poles band bands kikuchi pattern patterns beam align aligned alignable alignment stage holder crystal orientation euler ipf example examples '+
+ 'network neural cnn match score lead uncertainty uncertain error accuracy accurate reject rejected haadf shadow detector practice simulator simulated series calibration calibrate setting settings '+
+ 'rotation camera manual model gaas algaas lattice diffraction bragg reach reachable target nearest flucam tiff png jpeg image report csv theme degree degrees move step backlash twin master dictionary fit '+
+ 'hrstem stem tem microscope electron trust sure confident limit limits').split(' ').map(stem));
+
 // ---------- manual search: tf-idf over sections ----------
 const DOCS=MANUAL.map(s=>{const plain=s.h.replace(/<[^>]+>/g,' ').replace(/&[a-z]+;/g,' '),tk=[...toks(s.t),...toks(s.t),...toks(s.t),...toks(s.k),...toks(s.k),...toks(s.s),...toks(plain)],tf={};for(const w of tk)tf[w]=(tf[w]||0)+1;return{s,tf,len:tk.length}});
 const DF={};for(const d of DOCS)for(const w in d.tf)DF[w]=(DF[w]||0)+1;
-function searchManual(text){const q=[...new Set(toks(text))];let best=null;for(const d of DOCS){let sc=0;for(const w of q)if(d.tf[w])sc+=(1+Math.log(d.tf[w]))*Math.log(1+DOCS.length/DF[w]);sc/=Math.sqrt(q.length||1);if(!best||sc>best.sc)best={sc,s:d.s}}return best}
+function rankManual(text){const q=[...new Set(toks(text))];return DOCS.map(d=>{let sc=0;for(const w of q)if(d.tf[w])sc+=(1+Math.log(d.tf[w]))*Math.log(1+DOCS.length/DF[w]);return{sc:sc/Math.sqrt(q.length||1),s:d.s}}).sort((a,b)=>b.sc-a.sc)}
+function searchManual(text){return rankManual(text)[0]||null}
 
+// Route a message (commands are handled before this): out-of-scope topics, a clear question, the manual, "did you mean", or an honest "I don't know".
+function routeQ(text){const t=normT(text),tk=new Set(toks(text)),dom=[...tk].some(w=>DOMW.has(w));
+ const near=NEAR.find(n=>n.re.test(t));if(near)return{k:'near',n:near};
+ const sc=QS.map(q=>({q,re:q.re.test(t),kw:q.kw.split(' ').filter(w=>tk.has(stem(w))).length})).sort((a,b)=>(b.re*3+b.kw)-(a.re*3+a.kw));
+ if(sc[0].re)return{k:'q',q:sc[0].q};                                  // the question patterns are specific: trust them
+ if(!dom)return{k:'none'};
+ const R=rankManual(text),m=R[0],few=tk.size<2;                       // one word alone ("tilt", "report") is too vague to answer
+ if(m&&m.sc>=1.6&&!few)return{k:'man',s:m.s};
+ const opts=sc.filter(x=>x.kw>0).slice(0,2).map(x=>({q:x.q}));for(const r of R.slice(0,3))if(opts.length<3&&r.sc>=.8)opts.push({s:r.s});
+ return opts.length?{k:'ask',opts}:{k:'none'}}
+// For the self-test: where a message would go, without running any command.
+function classify(text){const t=normT(text);if(CMDS.some(([re])=>re.test(t)))return'cmd';const r=routeQ(text);return r.k==='q'?'q:'+r.q.id:r.k==='near'?'near:'+r.n.id:r.k==='man'?'man:'+r.s.id:r.k}
 async function answer(text){const t=normT(text);
  for(const[re,fn]of CMDS)if(re.test(t)){const r=await fn(t);if(r!==undefined)return r;}
- const tk=new Set(toks(text));let best=null;for(const q of QS){const sc=(q.re.test(t)?3:0)+q.kw.split(' ').filter(w=>tk.has(stem(w))).length;if(!best||sc>best.sc)best={sc,q}}
- if(best&&best.sc>=3)return best.q.a(t);
- const m=searchManual(text);if(m&&m.sc>=1.6)return{t:m.s.s,acts:[manBtn(m.s.id)]};
- if(best&&best.sc>=2)return best.q.a(t);
- return{t:'I am not sure what you mean. I am a scripted assistant, so short questions work best. Try one of these, or type **help**.',acts:[askBtn('Which way do I tilt?'),askBtn('How sure are you?'),askBtn('help')]}}
+ const r=routeQ(text);
+ if(r.k==='near')return r.n.a(t);
+ if(r.k==='q')return r.q.a(t);
+ if(r.k==='man')return{t:r.s.s,acts:[manBtn(r.s.id)]};
+ if(r.k==='ask')return{t:'I am not sure what you mean. Did you mean one of these?',acts:r.opts.map(o=>o.q?askBtn(o.q.q):manBtn(o.s.id))};
+ const k=ready(),acts=[askBtn('help'),['Search the manual',()=>gotoManual(null)]];
+ if(k)acts.unshift(['Ask Claude instead',()=>{setMode(true);setTimeout(()=>ask(text),60)}]);
+ return{t:'That is outside what I know. I am the offline assistant: scripted, without internet, and I only know this app, the current result and the manual.'+(k?' The Claude agent can take free questions.':' For free questions, switch to the Claude agent (it needs your own Claude API key).')+'\n\nType **help** to see everything I understand.',acts}}
 let thinking=false;
 async function ask(text){if(AG.on)return agentAsk(text);text=String(text).trim();if(!text||thinking)return;thinking=true;say(text,{me:true});
  const ty=document.createElement('div');ty.className='msg typing';ty.innerHTML='<i></i><i></i><i></i>';$('log').append(ty);$('log').scrollTop=1e9;await wait(matchMedia('(prefers-reduced-motion:reduce)').matches?0:260);
@@ -206,10 +242,14 @@ function chips(){let c;const q=cur&&cur.q;
  else if(mode==='S')c=['Add the examples','How does calibration work?','Export the CSV'];
  else if(mode==='P')c=q&&q.ok&&q.mis<TARGET?['New sample','Use a faulty β stage','Show the true position']:['Take the suggested move','Auto-align','Why is β provisional?','New sample'];
  else c=!q?['Show the aligned example','help']:!q.ok?['Why was it rejected?','Show the raw image','Next example']:q.mis<TARGET?['Am I aligned?','Next example','How accurate is it?']:q.axes?['Is this alignable?','Which zone axes can I reach?','Which way do I tilt?','How sure are you?','Show the orientation']:['Which way do I tilt?','How sure are you?','What does the network say?','Why is β provisional?'];
- $('chips').innerHTML=c.map(x=>`<button type="button">${esc(x)}</button>`).join('');[...$('chips').children].forEach((b,i)=>b.onclick=()=>ask(c[i]))}
+ c=c.concat('What can I ask?');$('chips').innerHTML=c.map(x=>`<button type="button">${esc(x)}</button>`).join('');[...$('chips').children].forEach((b,i)=>b.onclick=()=>ask(c[i]==='What can I ask?'?'help':c[i]))}
 $('ask').onsubmit=e=>{e.preventDefault();const v=$('q').value;$('q').value='';ask(v)};
 $('cClear').onclick=()=>{if(AG.busy)return;AG.hist.length=0;$('log').innerHTML='';say('Cleared. Ask me anything about the pattern or the app.')};
 
+// ---------- example phrases in the input box ----------
+const HINTS=['Ask, or type help…','Try: is this alignable?','Try: target <112>','Try: which way do I tilt?','Try: show the orientation','Try: how sure are you?','Try: load the aligned example','Try: what can I ask?'];
+let hintI=0;setInterval(()=>{const q=$('q');if(document.activeElement===q||q.value||AG.on||AG.busy)return;hintI=(hintI+1)%HINTS.length;q.placeholder=HINTS[hintI]},4500);
+
 // ---------- start ----------
-(async()=>{say(MODEL==='axes'?'Hello. I read Kikuchi patterns of GaAs and AlGaAs, find the crystal orientation, tell you whether a zone axis can be reached and how to tilt the stage there. I work offline from your result and the manual. Example 1 is loaded; open your own pattern or ask me "is this alignable?".':'Hello. I read Kikuchi patterns of GaAs and AlGaAs near [110] and tell you how to tilt the stage. I work offline from your result and the manual. Example 1 is loaded; open your own pattern or ask me anything.');
+(async()=>{say(MODEL==='axes'?'Hello. I read Kikuchi patterns of GaAs and AlGaAs, find the crystal orientation, tell you whether a zone axis can be reached and how to tilt the stage there. I work offline from your result and the manual. Example 1 is loaded; open your own pattern or ask me "is this alignable?". Type **help** to see everything I understand.':'Hello. I read Kikuchi patterns of GaAs and AlGaAs near [110] and tell you how to tilt the stage. I work offline from your result and the manual. Example 1 is loaded; open your own pattern or ask me anything. Type **help** to see everything I understand.');
  const h=location.hash.slice(1);await example(0);if(/^m-/.test(h))gotoManual(h.slice(2));else if({practice:1,series:1,manual:1,orientation:1}[h])tab({practice:'P',series:'S',manual:'M',orientation:'O'}[h])})();

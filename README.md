@@ -76,7 +76,7 @@ Set `RUN_ATOMSK`, `RUN_ABTEM` or `RUN_TRAIN` to `True` in the first code cell. T
 - The layer composition (x = 0.3) and thickness (48 nm) are assumed.
 - The closed loop and the practice microscope are simulations.
 - The holder limits used to decide which zone axes are reachable (±30° in α and β) are assumed; set them in the studio's Instrument settings.
-- The offline assistant of the Zone Axis Navigator matches questions and commands and searches its manual; it is not an AI chat. The Claude agent is an AI chat, but **needs internet and your own Claude API key**, and takes its numbers from the app's analysis.
+- The offline assistant of the Zone Axis Navigator matches questions and commands and searches its manual; it is not an AI chat. Type **help** to see what it understands; for questions outside the app it says so instead of guessing. The Claude agent is an AI chat, but **needs internet and your own Claude API key**, and takes its numbers from the app's analysis.
 
 ## Software
 Atomsk, abTEM, ASE, orix, PyTorch, NumPy, SciPy, pandas, Matplotlib, tifffile.

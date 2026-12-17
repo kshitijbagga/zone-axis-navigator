@@ -2,7 +2,8 @@
 
     python gui/build.py                       build from the pipeline files named in gui/sources.json
     python gui/build.py --sources other.json  use another list of pipeline files
-    python gui/build.py --check               also measure the accuracy on the test patterns (needs Node.js)
+    python gui/build.py --check               also self-test the offline assistant (needs Chrome or Edge) and measure the
+                                              accuracy on the test patterns (needs Node.js)
 
 gui/sources.json names the pipeline files: the master patterns (.npz), the network weights (.pt), the test
 patterns (.npz) and the default instrument settings. A master or network file whose contents differ from the
@@ -18,7 +19,8 @@ orient.js  all-zone-axes engine (clean-up, CNN, dictionary, fit, tilt plan, band
 axes_app.js   interface of the all-zone-axes model: analysis, drawing, orientation view, digital twin practice
 manual.js  user manual and the accuracy benchmark; also the assistant's knowledge
 app.js     interface: analysis, drawing, practice microscope, tilt series, settings, manual
-assistant.js  offline assistant: commands, questions, manual search
+assistant.js  offline assistant: commands, questions, out-of-scope topics, manual search
+assistant_cases.js  self-test of the offline assistant: about 70 messages and where each should go
 agent.js   Claude agent (optional, online): tools that operate the app, streaming tool loop
 vendor/anthropic-sdk.js  the Anthropic TypeScript SDK as one browser script (cd agent && npm install && npm run build)
 """
@@ -112,7 +114,7 @@ def build(src, sha_m, sha_n, sha_a):
         '/* @netw */': read('netw.js'),
         '/* @nn */': read('nn.js'),
         '/* @sdk */': read('vendor/anthropic-sdk.js'),
-        '/* @app */': read('app.js') + '\n' + read('axes_app.js') + '\n' + read('assistant.js') + '\n' + read('agent.js'),
+        '/* @app */': read('app.js') + '\n' + read('axes_app.js') + '\n' + read('assistant.js') + '\n' + read('agent.js') + '\n' + read('assistant_cases.js'),
     }
     for marker, text in parts.items():
         assert page.count(marker) == 1, marker
@@ -123,13 +125,38 @@ def build(src, sha_m, sha_n, sha_a):
     print(f'wrote {os.path.normpath(OUT)} ({len(page.encode("utf-8")) / 1e6:.2f} MB)')
 
 
+BROWSERS = [r'C:\Program Files\Google\Chrome\Application\chrome.exe', r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe',
+            r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', r'C:\Program Files\Microsoft\Edge\Application\msedge.exe',
+            '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser']
+
+
+def assistant_selftest():
+    """Open the built page with #test-assistant in headless Chrome or Edge; 0 if every message goes where it should."""
+    import html, pathlib, re, shutil
+    exe = next((b for b in BROWSERS if os.path.exists(b)), None) or shutil.which('chrome') or shutil.which('chromium') or shutil.which('msedge')
+    if not exe:
+        print('assistant self-test skipped: no Chrome or Edge found'); return 0
+    url = pathlib.Path(OUT).as_uri() + '#test-assistant'
+    try:
+        dom = subprocess.run([exe, '--headless=new', '--disable-gpu', '--virtual-time-budget=3000', '--dump-dom', url],
+                             capture_output=True, text=True, encoding='utf-8', timeout=180).stdout
+    except subprocess.TimeoutExpired:
+        print('assistant self-test: the browser did not finish'); return 1
+    m = re.search(r'<pre id="assistant-selftest">(.*?)</pre>', dom, re.S)
+    if not m:
+        print('assistant self-test: no result in the page'); return 1
+    text = html.unescape(m.group(1)); print(text)
+    return 0 if ' FAIL ' not in ' ' + text and 'FAIL "' not in text else 1
+
+
 if __name__ == '__main__':
     src = load_sources(arg('--sources') or os.path.join(HERE, 'sources.json'))
     sha_m, sha_n, sha_a = update_master(src), update_network(src), update_axes(src)
     build(src, sha_m, sha_n, sha_a)
     if '--check' in sys.argv:
         sys.stdout.flush()
+        bad = assistant_selftest(); print(); sys.stdout.flush()
         code = subprocess.call([sys.executable, os.path.join(HERE, 'net', 'benchmark.py'), os.path.join(ROOT, src['test_patterns'])])
         sys.stdout.flush()
         print('\nall-zone-axes model (needs scipy):'); sys.stdout.flush()
-        sys.exit(code or subprocess.call([sys.executable, os.path.join(HERE, 'net', 'bench_axes.py'), os.path.join(ROOT, src['axes_test_patterns'])]))
+        sys.exit(bad or code or subprocess.call([sys.executable, os.path.join(HERE, 'net', 'bench_axes.py'), os.path.join(ROOT, src['axes_test_patterns'])]))
