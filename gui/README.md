@@ -51,7 +51,10 @@ The switch above the chat chooses who answers.
 
 ### Connect the Claude agent
 
-Either way needs internet and a Claude account; requests are billed in tokens to that account.
+> [!WARNING]
+> **The Claude agent needs your own Claude API key** (or the local bridge with your own Claude sign-in). No key is included in this repository or the live app, and requests are billed in tokens to the account of the key. Everything else in the app, including the offline assistant, works without one.
+
+Either way needs internet and a Claude Console account (separate from a claude.ai subscription).
 
 1. **Local bridge (recommended).** The key stays out of the browser:
    ```
